@@ -28,6 +28,8 @@ input{width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;margin-
 #boost{text-align:center;font-weight:800;color:#ffd23f}
 #flash{position:fixed;left:0;right:0;top:40%;text-align:center;font-size:52px;font-weight:900;color:#ffd23f;text-shadow:0 0 24px #ff4fa3;pointer-events:none;z-index:8;animation:fl 1.2s forwards}
 @keyframes fl{0%{transform:scale(.2);opacity:0}30%{transform:scale(1.2);opacity:1}100%{transform:scale(1);opacity:0}}
+#toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,8px);max-width:88vw;padding:10px 16px;border-radius:12px;background:#2a1650;border:1px solid #ff4fa3;font-weight:700;font-size:14px;text-align:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}#toast.ok{border-color:#5af2b0}
 h3{margin:12px 0 8px}
 </style></head><body>
 <header><div><small>Баланс</small><b id="bal">0</b></div><div><small>Бутылки</small><b id="bot">0</b></div><div><small>За нажатие</small><b id="per">+1</b></div></header>
@@ -40,33 +42,75 @@ h3{margin:12px 0 8px}
 <section id="prof" class="tab"><div id="plist"></div><button id="reset" class="wide">Сбросить прогресс</button><button id="out" class="wide">Выйти</button><div id="admin"></div></section>
 </main>
 <nav id="nav"><button data-t="home" class="on">🏠<br>Главная</button><button data-t="chars">🎭<br>Персонажи</button><button data-t="shop">🛒<br>Магазин</button><button data-t="rank">🏆<br>Рейтинг</button><button data-t="prof">👤<br>Профиль</button></nav>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="auth" class="over on"><div class="box"><h1>Class Clicker</h1><input id="nick" placeholder="Никнейм (3-16 символов)" maxlength="16"><input id="pass" type="password" placeholder="Пароль (от 6 символов)"><p id="err"></p><button id="reg" class="wide">Регистрация</button><button id="log" class="wide">Войти</button><p><small>Запомни пароль: восстановить его нельзя.</small></p></div></div>
 <div id="dlg" class="over"><div class="box"><p id="q"></p><button id="yes" class="wide">Да</button><button id="no" class="wide">Отмена</button></div></div>
 <script>
 const API='https://hsibloalewvzmvdgtwdp.supabase.co',KEY='sb_publishable_Te1rdDEabMl6L9pl4dlaHg_Ng_pG90z';
 const PRICE={c1:0,c2:500,c3:2000,c4:5000,c5:12000,c6:30000,c7:80000};
+const PEND_KEY='cc_pend';
 const $=i=>document.getElementById(i),fmt=n=>Number(n).toLocaleString('ru');
-let ses=JSON.parse(localStorage.getItem('cc_ses')||'null'),me=null,T={},skew=0,pending=0,sending=0,isAdmin=false,queue=Promise.resolve(),SH={boosters:[],inv:{}},shownB='';
+let ses=(()=>{try{return JSON.parse(localStorage.getItem('cc_ses')||'null')}catch(e){localStorage.removeItem('cc_ses');return null}})();
+let me=null,T={},skew=0,pending=0,sending=0,hiding=0,isAdmin=false,queue=Promise.resolve(),SH={boosters:[],inv:{}},shownB='';
 const left=()=>me&&me.boost_until?Math.max(0,Math.ceil((Date.parse(me.boost_until)-Date.now()-skew)/1000)):0;
 const perNow=()=>(1+me.power_lvl)*(left()&&me.boost_mult>1?me.boost_mult:1);
 async function shop(){SH=await rpc('shop');render()}
 
-async function req(path,body,token){
+let toastT=0;
+function toast(text,ok){const t=$('toast');t.textContent=text;t.className='on'+(ok?' ok':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',ok?1800:3200)}
+
+class ApiError extends Error{constructor(msg,status,code){super(msg);this.status=status;this.code=code}}
+const ERRORS={forbidden:'Недостаточно прав',bad_duration:'Время турнира: от 1 минуты до 30 дней',bad_nickname:'Ник: 3-16 букв, цифр или _',nickname_taken:'Этот ник занят',not_authenticated:'Войди в аккаунт заново'};
+function errText(e){
+ const code=(e&&e.code)||'',m=String((e&&e.message)||e||'');
+ if(code==='network')return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.';
+ if(code==='bad_response')return 'Сервер вернул непонятный ответ. Попробуй ещё раз.';
+ if(ERRORS[m])return ERRORS[m];
+ if(/Invalid login credentials/i.test(m))return 'Неверный ник или пароль';
+ if(/already registered|already been registered/i.test(m))return 'Этот ник занят';
+ if(/jwt|refresh token|not authenticated|session/i.test(m))return 'Сессия истекла. Войди заново.';
+ if(/permission denied|forbidden/i.test(m))return 'Недостаточно прав';
+ if(/^HTTP 429/.test(m)||/rate limit|too many/i.test(m))return 'Слишком много запросов. Подожди немного.';
+ if(/^HTTP 5\d\d/.test(m))return 'Сервер временно недоступен. Попробуй позже.';
+ if(/password/i.test(m))return 'Пароль минимум 6 символов';
+ return 'Не получилось: '+m;
+}
+
+async function req(path,body,token,keepalive){
  const h={apikey:KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
- const r=await fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});
- const t=await r.text(),d=t?JSON.parse(t):null;
- if(!r.ok)throw new Error((d&&(d.message||d.msg||d.error_description))||r.status);
+ let r;
+ try{r=await fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body||{}),keepalive:!!keepalive})}
+ catch(e){throw new ApiError('network',0,'network')}
+ let t='';
+ try{t=await r.text()}catch(e){}
+ let d=null,parsed=false;
+ if(t){try{d=JSON.parse(t);parsed=true}catch(e){d=null}}
+ if(!r.ok){
+  const msg=(d&&(d.message||d.msg||d.error_description||d.error))||('HTTP '+r.status);
+  throw new ApiError(String(msg),r.status,(d&&(d.code||d.error_code))||'');
+ }
+ if(t&&!parsed)throw new ApiError('bad_response',r.status,'bad_response');
  return d;
 }
 function keep(s){ses={a:s.access_token,r:s.refresh_token,exp:Date.now()+(s.expires_in-60)*1000};localStorage.setItem('cc_ses',JSON.stringify(ses))}
-async function rpc(name,args){
+async function refreshSession(){keep(await req('/auth/v1/token?grant_type=refresh_token',{refresh_token:ses.r}))}
+function logout(msg){localStorage.removeItem('cc_ses');localStorage.removeItem(PEND_KEY);if(msg)sessionStorage.setItem('cc_msg',msg);location.reload()}
+const isAuthFail=e=>!!e&&(e.status===401||/jwt|token|session/i.test(e.message||''));
+async function rpc(name,args,tried){
+ if(!ses||!ses.a||!ses.r)throw new ApiError('not_authenticated',401,'');
  if(Date.now()>ses.exp){
-  try{keep(await req('/auth/v1/token?grant_type=refresh_token',{refresh_token:ses.r}))}
-  catch(e){if(/refresh token/i.test(e.message))logout();throw e}
+  try{await refreshSession()}
+  catch(e){if(isAuthFail(e))logout('Сессия истекла. Войди заново.');throw e}
  }
- return req('/rest/v1/rpc/'+name,args,ses.a);
+ try{return await req('/rest/v1/rpc/'+name,args,ses.a)}
+ catch(e){
+  if(!tried&&ses&&isAuthFail(e)){
+   try{await refreshSession()}catch(e2){if(isAuthFail(e2))logout('Сессия истекла. Войди заново.');throw e2}
+   return rpc(name,args,true);
+  }
+  throw e;
+ }
 }
-function logout(){localStorage.removeItem('cc_ses');location.reload()}
 const live=()=>T.started_at&&Date.now()+skew<Date.parse(T.ends_at)&&me&&!me.banned;
 
 async function auth(isNew){
@@ -80,7 +124,7 @@ async function auth(isNew){
   const p=await rpc('get_me');if(!p||!p.id)await rpc('create_profile',{nick});
   await start();err.textContent='';
  }catch(e){
-  err.textContent=/already|nickname_taken/i.test(e.message)?'Этот ник занят':/credentials/i.test(e.message)?'Неверный ник или пароль':'Ошибка: '+e.message;
+  err.textContent=errText(e);
  }
  $('reg').disabled=$('log').disabled=false;
 }
@@ -88,23 +132,63 @@ $('reg').onclick=()=>auth(true);$('log').onclick=()=>auth(false);
 
 async function tour(){T=await req('/rest/v1/rpc/tournament');skew=Date.parse(T.now)-Date.now()}
 async function start(){
- const p=await rpc('get_me');if(!p||!p.id){localStorage.removeItem('cc_ses');return}
+ const p=await rpc('get_me');if(!p||!p.id){localStorage.removeItem('cc_ses');$('err').textContent='Войди в аккаунт заново';return}
  me=p;await tour();isAdmin=await rpc('is_admin');await shop();
- $('auth').classList.remove('on');render();board();if(isAdmin)admin();
+ restorePending();
+ $('auth').classList.remove('on');render();board().catch(e=>toast(errText(e)));if(isAdmin)admin();
 }
-function run(name,args){queue=queue.then(async()=>{await flush();me=await rpc(name,args);render()}).catch(()=>{})}
+function run(name,args,check){
+ return queue=queue.then(async()=>{
+  await flush();
+  const r=await rpc(name,args);
+  if(r&&r.id){me=r;render()}
+  if(check){const msg=check(me);if(msg)toast(msg)}
+ }).catch(e=>toast(errText(e)));
+}
+
+// Клики, которые не успели уйти на сервер, храним в localStorage.
+// Если вкладку закрыть или обновить, они отправятся при следующем входе.
+function savePending(){
+ try{
+  const n=pending+sending+hiding;
+  if(n>0&&me)localStorage.setItem(PEND_KEY,JSON.stringify({uid:me.id,n}));
+  else if(localStorage.getItem(PEND_KEY))localStorage.removeItem(PEND_KEY);
+ }catch(e){}
+}
+function restorePending(){
+ try{
+  const r=JSON.parse(localStorage.getItem(PEND_KEY)||'null');localStorage.removeItem(PEND_KEY);
+  if(r&&me&&r.uid===me.id&&r.n>0&&live())pending+=r.n;
+ }catch(e){}
+}
+let lastFlushErr=0;
 async function flush(){
  if(!pending||!live())return;
- const n=Math.min(pending,100);pending-=n;sending=n;
- try{me=await rpc('sync_taps',{n})}catch(e){pending+=n}
- sending=0;render();
+ const n=Math.min(pending,100);pending-=n;sending=n;savePending();
+ try{me=await rpc('sync_taps',{n})}catch(e){pending+=n;if(Date.now()-lastFlushErr>8000){lastFlushErr=Date.now();toast(errText(e))}}
+ sending=0;render();savePending();
 }
+// При закрытии или скрытии вкладки отправляем клики с keepalive.
+function sendOnHide(){
+ if(!pending||!live()||!ses||!ses.a)return;
+ const chunks=[];
+ while(pending>0){const n=Math.min(pending,100);pending-=n;hiding+=n;chunks.push(n)}
+ savePending();
+ chunks.forEach(n=>{
+  req('/rest/v1/rpc/sync_taps',{n},ses.a,true).then(p=>{
+   hiding-=n;if(p&&p.id&&me)me=p;savePending();render();
+  }).catch(()=>{hiding-=n;pending+=n;savePending()});
+ });
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sendOnHide();else if(me){savePending();queue=queue.then(flush).catch(()=>{})}});
+window.addEventListener('pagehide',sendOnHide);
+
 function counters(){
  const per=perNow();
  $('bot').textContent=fmt(me.bottles);
- $('bal').textContent=fmt(me.coins+(pending+sending)*per);$('per').textContent='+'+per;
+ $('bal').textContent=fmt(me.coins+(pending+sending+hiding)*per);$('per').textContent='+'+per;
 }
-let shownList='';
+let shownList='',shownP='';
 function render(){
  if(!me)return;counters();
  const on=live(),face=me.active+'.jpg';
@@ -117,12 +201,18 @@ function render(){
  $('reset').disabled=!on;
  const bl=SH.boosters.map(b=>{const q=SH.inv[b.id]||0;return `<div class="row"><div>${b.name}<br><small>${b.seconds} с · ${b.price} 🍾 · в запасе ${q}</small></div><div><button data-buy="${b.id}" ${me.bottles<b.price?'disabled':''}>Купить</button> <button data-use="${b.id}" ${!q||!on||left()?'disabled':''}>Активировать</button></div></div>`}).join('');
  if(bl!==shownB)$('boosts').innerHTML=shownB=bl;
- $('plist').innerHTML=[['Ник',me.nickname],['Заработано',fmt(me.total)],['Нажатий',fmt(me.taps)],['Улучшений',me.power_lvl],['Место',$('myplace').dataset.p||'—']].map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')+(me.banned?'<p>Аккаунт заблокирован</p>':'');
+ const ph=[['Ник',me.nickname],['Заработано',fmt(me.total)],['Нажатий',fmt(me.taps)],['Улучшений',me.power_lvl],['Место',$('myplace').dataset.p||'—']].map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')+(me.banned?'<p>Аккаунт заблокирован</p>':'');
+ if(ph!==shownP)$('plist').innerHTML=shownP=ph;
 }
+let shownTop='';
 async function board(){
  const d=await rpc('leaderboard');
- $('top').innerHTML=d.top.map(x=>`<div class="row p${x.place} ${x.nickname===me.nickname?'me':''}"><span>${['🥇','🥈','🥉'][x.place-1]||x.place+'.'} ${x.nickname}</span><b>${fmt(x.total)}</b></div>`).join('');
- $('myplace').dataset.p=d.me?d.me.place:'';$('myplace').textContent=d.me?'Твоё место: '+d.me.place:'';render();
+ const top=d.top.map(x=>`<div class="row p${x.place} ${x.nickname===me.nickname?'me':''}"><span>${['🥇','🥈','🥉'][x.place-1]||x.place+'.'} ${x.nickname}</span><b>${fmt(x.total)}</b></div>`).join('');
+ if(top!==shownTop)$('top').innerHTML=shownTop=top;
+ const p=String(d.me?d.me.place:'');
+ if($('myplace').dataset.p!==p){$('myplace').dataset.p=p;render()}
+ const txt=d.me?'Твоё место: '+d.me.place:'';
+ if($('myplace').textContent!==txt)$('myplace').textContent=txt;
 }
 function ask(text,fn){$('q').textContent=text;$('dlg').classList.add('on');$('yes').onclick=()=>{$('dlg').classList.remove('on');fn()}}
 $('no').onclick=()=>$('dlg').classList.remove('on');
@@ -134,37 +224,94 @@ $('face').addEventListener('pointerdown',e=>{
  if(navigator.vibrate)navigator.vibrate(10);
  const d=document.createElement('div');d.className='fl';d.textContent='+'+perNow();d.style.left=e.clientX+'px';d.style.top=e.clientY-30+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),800);
 });
-$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tab,nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='rank'||b.dataset.t==='prof'){board();if(isAdmin)admin()}};
-$('clist').onclick=e=>{const b=e.target.closest('button');if(b)run(b.dataset.own?'set_char':'buy_char',{cid:b.dataset.id})};
-$('up').onclick=()=>run('buy_upgrade');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tab,nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='rank'||b.dataset.t==='prof'){board().catch(e=>toast(errText(e)));if(isAdmin)admin()}};
+$('clist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ const cid=b.dataset.id,own=!!b.dataset.own;
+ if(!live())return toast('Турнир не идёт');
+ if(!own&&me.coins<PRICE[cid])return toast('Не хватает монет: нужно '+fmt(PRICE[cid]));
+ run(own?'set_char':'buy_char',{cid},m=>{
+  if(own)return m.active===cid?'':'Не удалось выбрать персонажа';
+  if(m.active===cid&&m.owned.includes(cid))return '';
+  return m.banned?'Аккаунт заблокирован':live()?'Не хватает монет':'Турнир уже закончился';
+ });
+};
+$('up').onclick=()=>{
+ if(!live())return toast('Турнир не идёт');
+ const cost=Math.floor(20*Math.pow(1.35,me.power_lvl));
+ if(me.coins<cost)return toast('Не хватает монет: нужно '+fmt(cost));
+ const lvl=me.power_lvl;
+ run('buy_upgrade',undefined,m=>m.power_lvl>lvl?'':m.banned?'Аккаунт заблокирован':live()?'Не хватает монет':'Турнир уже закончился');
+};
 $('boosts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {buy,use}=b.dataset;
- if(buy){run('buy_boost',{bid:buy});queue=queue.then(shop).catch(()=>{})}
- else{run('use_boost',{bid:use});queue=queue.then(async()=>{await shop();if(me.boost_id===use&&left()){const f=document.createElement('div');f.id='flash';f.textContent='⚡ '+SH.boosters.find(x=>x.id===use).name;document.body.appendChild(f);setTimeout(()=>f.remove(),1200)}}).catch(()=>{})}};
-$('reset').onclick=()=>ask('Вы точно хотите сбросить прогресс? Очки в рейтинге тоже обнулятся.',()=>{pending=0;run('reset_me')});
-$('out').onclick=()=>ask('Выйти из аккаунта?',logout);
+ if(buy){
+  const bs=SH.boosters.find(x=>x.id===buy);if(!bs)return;
+  if(me.bottles<bs.price)return toast('Не хватает бутылок: нужно '+bs.price);
+  queue=queue.then(async()=>{
+   await flush();
+   const before=SH.inv[buy]||0;
+   const r=await rpc('buy_boost',{bid:buy});
+   if(r&&r.id){me=r;render()}
+   await shop();
+   if((SH.inv[buy]||0)<=before)toast('Покупка не прошла: не хватает бутылок');
+  }).catch(e=>toast(errText(e)));
+  return;
+ }
+ const bs=SH.boosters.find(x=>x.id===use);if(!bs)return;
+ if(!live())return toast('Турнир не идёт');
+ if(left())return toast('Буст уже активен');
+ if(!(SH.inv[use]||0))return toast('Этого буста нет в запасе');
+ queue=queue.then(async()=>{
+  await flush();
+  const r=await rpc('use_boost',{bid:use});
+  if(r&&r.id){me=r;render()}
+  const ok=me.boost_id===use&&left()>0;
+  await shop();
+  if(!ok)return toast('Буст не активировался');
+  const f=document.createElement('div');f.id='flash';f.textContent='⚡ '+bs.name;document.body.appendChild(f);setTimeout(()=>f.remove(),1200);
+ }).catch(e=>toast(errText(e)));
+};
+$('reset').onclick=()=>ask('Вы точно хотите сбросить прогресс? Очки в рейтинге тоже обнулятся.',()=>{
+ if(!live())return toast('Турнир не идёт');
+ pending=0;savePending();
+ run('reset_me',undefined,m=>(m.coins===0&&m.total===0)?'':'Сброс не прошёл');
+});
+$('out').onclick=()=>ask('Выйти из аккаунта?',()=>logout());
 $('find').onclick=()=>{const m=document.querySelector('#top .me');if(m)m.scrollIntoView({block:'center'})};
 
+let shownA='';
 async function admin(){
- const s=await rpc('admin_stats'),list=await rpc('admin_players');
- $('admin').innerHTML=`<h3>Панель организатора</h3><p>Игроков: ${s.players} · в бане: ${s.banned} · нажатий: ${fmt(s.taps)}</p>`+'<div class="card">'+(T.started_at&&Date.now()+skew>=Date.parse(T.ends_at)?'<p>Турнир окончен</p>':'<p>'+(T.started_at?'Новое время до конца, считая с этой минуты':'Длительность турнира')+'</p><input id="dd" type="number" inputmode="numeric" min="0" placeholder="Дни"><input id="hh" type="number" inputmode="numeric" min="0" placeholder="Часы"><input id="mm" type="number" inputmode="numeric" min="0" placeholder="Минуты"><button id="go" class="wide">'+(T.started_at?'Изменить время':'Запустить турнир')+'</button>')+'<button id="wipe" class="wide">Сбросить турнир и все очки</button><button id="wipex" class="wide">Очистить бутылки и бусты (после тестов)</button></div><div class="card"><b>Бусты: цена и секунды</b>'+SH.boosters.map(b=>`<div class="row"><span>${b.name}</span></div><div class="row"><input id="p_${b.id}" type="number" value="${b.price}"><input id="s_${b.id}" type="number" value="${b.seconds}"><button data-save="${b.id}">OK</button></div>`).join('')+'</div>'+list.map(p=>`<div class="row"><span>${p.nickname}<br><small>${fmt(p.total)} очков, ${fmt(p.taps)} нажатий</small></span><button data-id="${p.id}" data-ban="${p.banned?'':1}">${p.banned?'Разбанить':'Бан'}</button></div>`).join('');
+ let s,list;
+ try{s=await rpc('admin_stats');list=await rpc('admin_players')}catch(e){toast(errText(e));return}
+ const html=`<h3>Панель организатора</h3><p>Игроков: ${s.players} · в бане: ${s.banned} · нажатий: ${fmt(s.taps)}</p>`+'<div class="card">'+(T.started_at&&Date.now()+skew>=Date.parse(T.ends_at)?'<p>Турнир окончен</p>':'<p>'+(T.started_at?'Новое время до конца, считая с этой минуты':'Длительность турнира')+'</p><input id="dd" type="number" inputmode="numeric" min="0" placeholder="Дни"><input id="hh" type="number" inputmode="numeric" min="0" placeholder="Часы"><input id="mm" type="number" inputmode="numeric" min="0" placeholder="Минуты"><button id="go" class="wide">'+(T.started_at?'Изменить время':'Запустить турнир')+'</button>')+'<button id="wipe" class="wide">Сбросить турнир и все очки</button><button id="wipex" class="wide">Очистить бутылки и бусты (после тестов)</button></div><div class="card"><b>Бусты: цена и секунды</b>'+SH.boosters.map(b=>`<div class="row"><span>${b.name}</span></div><div class="row"><input id="p_${b.id}" type="number" value="${b.price}"><input id="s_${b.id}" type="number" value="${b.seconds}"><button data-save="${b.id}">OK</button></div>`).join('')+'</div>'+list.map(p=>`<div class="row"><span>${p.nickname}<br><small>${fmt(p.total)} очков, ${fmt(p.taps)} нажатий</small></span><button data-id="${p.id}" data-ban="${p.banned?'':1}">${p.banned?'Разбанить':'Бан'}</button></div>`).join('');
+ if(html!==shownA)$('admin').innerHTML=shownA=html;
 }
 $('admin').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ const fail=err=>toast(errText(err));
  if(b.id==='go'){const d=+$('dd').value,h=+$('hh').value,m=+$('mm').value,mins=Math.round(d*1440+h*60+m);
-  if(!(mins>=1&&mins<=43200))return ask('Укажи время: от 1 минуты до 30 дней.',()=>{});
-  ask(`Установить: ${d} д ${h} ч ${m} мин?`,async()=>{await rpc('admin_start',{mins});await tour();admin();render()})}
- else if(b.id==='wipe')ask('Обнулить очки ВСЕХ игроков и остановить таймер? Отменить нельзя.',async()=>{await rpc('admin_reset');await tour();await start()});
- else if(b.dataset.save){const bid=b.dataset.save;rpc('admin_set_booster',{bid,pr:+$('p_'+bid).value,secs:+$('s_'+bid).value}).then(async()=>{await shop();ask('Сохранено',()=>{})}).catch(()=>ask('Не сохранилось: цена от 0, секунды от 1 до 600',()=>{}))}
- else if(b.id==='wipex')ask('Обнулить бутылки и бусты у всех?',async()=>{await rpc('admin_wipe_extras');await start()});
- else ask(b.dataset.ban?'Заблокировать игрока?':'Разблокировать игрока?',async()=>{await rpc('admin_ban',{pid:b.dataset.id,b:!!b.dataset.ban});admin();board()});
+  if(!(mins>=1&&mins<=43200))return toast('Укажи время: от 1 минуты до 30 дней');
+  ask(`Установить: ${d} д ${h} ч ${m} мин?`,()=>{rpc('admin_start',{mins}).then(async()=>{await tour();await admin();render();toast('Время турнира изменено',true)}).catch(fail)})}
+ else if(b.id==='wipe')ask('Обнулить очки ВСЕХ игроков и остановить таймер? Отменить нельзя.',()=>{rpc('admin_reset').then(async()=>{await tour();await start()}).catch(fail)});
+ else if(b.dataset.save){const bid=b.dataset.save;rpc('admin_set_booster',{bid,pr:+$('p_'+bid).value,secs:+$('s_'+bid).value}).then(async()=>{await shop();toast('Сохранено',true)}).catch(fail)}
+ else if(b.id==='wipex')ask('Обнулить бутылки и бусты у всех?',()=>{rpc('admin_wipe_extras').then(()=>start()).catch(fail)});
+ else ask(b.dataset.ban?'Заблокировать игрока?':'Разблокировать игрока?',()=>{rpc('admin_ban',{pid:b.dataset.id,b:!!b.dataset.ban}).then(()=>{admin();board().catch(fail)}).catch(fail)});
 };
 
+let shownBoost='',hadBoost=false;
 setInterval(()=>{
- if(!T.started_at){$('timer').textContent='Турнир ещё не начался';return}
- const s=Math.floor((Date.parse(T.ends_at)-Date.now()-skew)/1000);
- $('timer').textContent=s>0?`⏳ ${Math.floor(s/86400)} д ${new Date(s*1000).toISOString().slice(11,19)}`:'Турнир окончен';
+ const txt=!T.started_at?'Турнир ещё не начался':(()=>{const s=Math.floor((Date.parse(T.ends_at)-Date.now()-skew)/1000);return s>0?`⏳ ${Math.floor(s/86400)} д ${new Date(s*1000).toISOString().slice(11,19)}`:'Турнир окончен'})();
+ if($('timer').textContent!==txt)$('timer').textContent=txt;
 },1000);
 setInterval(()=>{if(me)queue=queue.then(async()=>{await flush();if(left()&&me.boost_cps){me=await rpc('get_me');render()}}).catch(()=>{})},2000);
-setInterval(()=>{if(!me)return;const l=left();$('boost').textContent=l?'⚡ '+((SH.boosters.find(x=>x.id===me.boost_id)||{}).name||'Буст')+': '+l+' с':'';counters();if(!l)render()},500);
+setInterval(()=>{
+ if(!me)return;
+ const l=left();
+ const bt=l?'⚡ '+((SH.boosters.find(x=>x.id===me.boost_id)||{}).name||'Буст')+': '+l+' с':'';
+ if(bt!==shownBoost)$('boost').textContent=shownBoost=bt;
+ counters();savePending();
+ if(hadBoost&&!l)render();
+ hadBoost=l>0;
+},500);
 setInterval(()=>{if(!me)return;if($('rank').classList.contains('on'))board().catch(()=>{});tour().then(render).catch(()=>{})},5000);
-if(ses)start().catch(()=>{$('err').textContent='Нет связи, обнови страницу'});
+const sm=sessionStorage.getItem('cc_msg');if(sm){sessionStorage.removeItem('cc_msg');$('err').textContent=sm}
+if(ses)start().catch(e=>{$('err').textContent=errText(e)});
 </script></body></html>
