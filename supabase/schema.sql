@@ -2,11 +2,12 @@
 -- Class Clicker — схема базы и серверные функции Supabase
 -- =====================================================================
 -- Проект: Zalupa clicker (ref: hsibloalewvzmvdgtwdp), регион eu-west-1.
--- Снимок снят 2026-12-22 только чтением системных таблиц (pg_catalog).
+-- Снимок снят 2026-12-22, обновлён 2026-12-23 после миграции достижений
+-- (только чтением системных таблиц, pg_catalog и pg_get_functiondef).
 --
 -- Это описание структуры, а не миграция. Не запускай файл на рабочей базе.
 --
--- Что внутри: 7 таблиц, индексы, RLS-политики, права доступа и 25 функций
+-- Что внутри: 9 таблиц, индексы, RLS-политики, права доступа и 28 функций
 -- (RPC), которые вызывает приложение.
 --
 -- Чего НЕТ намеренно:
@@ -115,6 +116,40 @@ CREATE TABLE public.settings (
   CONSTRAINT settings_id_check CHECK ((id = 1))
 );
 
+-- Достижения (каталог, 8 строк). Строки не выгружаются.
+CREATE TABLE public.achievements (
+  id text NOT NULL,
+  name text NOT NULL,
+  descr text NOT NULL,
+  kind text NOT NULL,
+  target integer NOT NULL,
+  param integer,
+  coins bigint NOT NULL DEFAULT 0,
+  bottles integer NOT NULL DEFAULT 0,
+  fx text,
+  fx_name text,
+  sort integer NOT NULL DEFAULT 0,
+  CONSTRAINT achievements_pkey PRIMARY KEY (id),
+  CONSTRAINT achievements_kind_check CHECK ((kind = ANY (ARRAY['life_taps'::text, 'boxes_opened'::text, 'fx_count'::text, 'fx_rarity'::text]))),
+  CONSTRAINT achievements_target_check CHECK ((target >= 1)),
+  CONSTRAINT achievements_param_check CHECK (((kind = 'fx_rarity'::text) = (param IS NOT NULL))),
+  CONSTRAINT achievements_coins_check CHECK ((coins >= 0)),
+  CONSTRAINT achievements_bottles_check CHECK ((bottles >= 0)),
+  CONSTRAINT achievements_fx_check CHECK ((fx IS NULL) = (fx_name IS NULL)),
+  CONSTRAINT achievements_fx_format_check CHECK (((fx IS NULL) OR (fx ~ '^[a-z0-9_]{2,32}$'::text))),
+  CONSTRAINT achievements_fx_uq UNIQUE (fx)
+);
+
+-- Полученные награды достижений. Строки не выгружаются.
+CREATE TABLE public.player_achievements (
+  user_id uuid NOT NULL,
+  achievement_id text NOT NULL,
+  claimed_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT player_achievements_pkey PRIMARY KEY (user_id, achievement_id),
+  CONSTRAINT player_achievements_user_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT player_achievements_ach_fkey FOREIGN KEY (achievement_id) REFERENCES public.achievements(id) ON DELETE CASCADE
+);
+
 -- ---------------------------------------------------------------------
 -- Индексы (кроме индексов первичных ключей, они создаются автоматически)
 -- ---------------------------------------------------------------------
@@ -126,11 +161,13 @@ CREATE INDEX profiles_total_idx ON public.profiles USING btree (total DESC, crea
 -- ---------------------------------------------------------------------
 -- RLS включён на всех таблицах. Политики есть только на чтение.
 -- Вся запись идёт через функции SECURITY DEFINER ниже.
+ALTER TABLE public.achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.boosters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.boxes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.effects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inventory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.player_achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
 
@@ -146,10 +183,81 @@ GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
            public.inventory, public.profiles, public.settings
   TO anon, authenticated, service_role;
 
+-- Новые таблицы достижений закрыты от клиентов: у PUBLIC, anon и
+-- authenticated прав нет, только у владельца и service_role.
+-- Доступ к ним идёт через SECURITY DEFINER функции.
+REVOKE ALL ON TABLE public.achievements FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.player_achievements FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.achievements TO service_role;
+GRANT ALL ON TABLE public.player_achievements TO service_role;
+
 -- ---------------------------------------------------------------------
 -- Функции (RPC)
 -- ---------------------------------------------------------------------
 -- Определения сняты через pg_get_functiondef() без изменений.
+
+CREATE OR REPLACE FUNCTION public.achievement_value(uid uuid, kind text, param integer)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case kind
+    when 'life_taps' then
+      coalesce((select life_taps from public.profiles where id = uid), 0)
+    when 'boxes_opened' then
+      coalesce((select boxes_opened from public.profiles where id = uid), 0)
+    when 'fx_count' then
+      (select count(distinct e.id)
+         from public.inventory i
+         join public.effects e on i.item_id = 'fx_' || e.id
+        where i.user_id = uid and i.qty > 0)
+    when 'fx_rarity' then
+      (select count(distinct e.id)
+         from public.inventory i
+         join public.effects e on i.item_id = 'fx_' || e.id
+        where i.user_id = uid and i.qty > 0 and e.rarity = param)
+    else 0
+  end::bigint
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.achievements_state()
+ RETURNS json
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return json_build_object(
+    'items', coalesce((
+      select json_agg(json_build_object(
+        'id', a.id,
+        'name', a.name,
+        'descr', a.descr,
+        'kind', a.kind,
+        'target', a.target,
+        'param', a.param,
+        'coins', a.coins,
+        'bottles', a.bottles,
+        'fx', a.fx,
+        'fx_name', a.fx_name,
+        'progress', least(public.achievement_value(uid, a.kind, a.param), a.target),
+        'done', public.achievement_value(uid, a.kind, a.param) >= a.target,
+        'claimed', exists(
+          select 1 from public.player_achievements pa
+           where pa.user_id = uid and pa.achievement_id = a.id
+        )
+      ) order by a.sort, a.id)
+      from public.achievements a
+    ), '[]'::json)
+  );
+end
+$function$
+;
 
 CREATE OR REPLACE FUNCTION public.active_now()
  RETURNS boolean
@@ -247,6 +355,7 @@ begin
   if not is_admin() then raise exception 'forbidden'; end if;
   update profiles set bottles=0, life_taps=0, fx=null, boxes_opened=0 where true;
   delete from inventory where true;
+  delete from player_achievements where true;
 end $function$
 ;
 
@@ -310,6 +419,63 @@ CREATE OR REPLACE FUNCTION public.char_price(cid text)
  IMMUTABLE
 AS $function$ select case cid when 'c1' then 0 when 'c2' then 500 when 'c3' then 2000 when 'c4' then 5000
    when 'c5' then 12000 when 'c6' then 30000 when 'c7' then 80000 else null end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.claim_achievement(aid text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  uid  uuid := auth.uid();
+  p    public.profiles;
+  a    public.achievements;
+  prog bigint;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select * into p from public.profiles where id = uid for update;
+  if p.id is null then raise exception 'not_authenticated'; end if;
+  if p.banned then
+    return json_build_object('ok', false, 'reason', 'banned');
+  end if;
+  select * into a from public.achievements where id = aid;
+  if a.id is null then
+    return json_build_object('ok', false, 'reason', 'bad_achievement');
+  end if;
+  if exists(select 1 from public.player_achievements where user_id = uid and achievement_id = aid) then
+    return json_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+  prog := public.achievement_value(uid, a.kind, a.param);
+  if prog < a.target then
+    return json_build_object('ok', false, 'reason', 'not_completed', 'progress', prog);
+  end if;
+  insert into public.player_achievements(user_id, achievement_id)
+  values (uid, aid)
+  on conflict (user_id, achievement_id) do nothing;
+  if not found then
+    return json_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+  update public.profiles
+     set coins = coins + a.coins,
+         bottles = bottles + a.bottles
+   where id = uid
+  returning * into p;
+  if a.fx is not null then
+    insert into public.inventory(user_id, item_id, qty)
+    values (uid, 'fx_' || a.fx, 1)
+    on conflict (user_id, item_id) do update set qty = greatest(inventory.qty, 1);
+  end if;
+  return json_build_object(
+    'ok', true,
+    'profile', to_jsonb(p),
+    'coins', a.coins,
+    'bottles', a.bottles,
+    'fx', a.fx,
+    'fx_name', a.fx_name
+  );
+end
+$function$
 ;
 
 CREATE OR REPLACE FUNCTION public.create_profile(nick text)
@@ -524,6 +690,10 @@ end $function$
 -- Как в базе: EXECUTE у PUBLIC отозван. anon может вызывать только
 -- leaderboard() и tournament(). settle_auto() доступна только владельцу
 -- и service_role: её зовут другие функции, а не приложение.
+REVOKE ALL ON FUNCTION public.achievement_value(uuid, text, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.achievement_value(uuid, text, integer) TO postgres, service_role;
+REVOKE ALL ON FUNCTION public.achievements_state() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.achievements_state() TO postgres, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.active_now() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.active_now() TO postgres, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_ban(uuid, boolean) FROM PUBLIC, anon, authenticated;
@@ -548,6 +718,8 @@ REVOKE ALL ON FUNCTION public.buy_upgrade() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.buy_upgrade() TO postgres, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.char_price(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.char_price(text) TO postgres, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.claim_achievement(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_achievement(text) TO postgres, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.create_profile(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_profile(text) TO postgres, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_me() FROM PUBLIC, anon, authenticated;
@@ -588,6 +760,10 @@ GRANT EXECUTE ON FUNCTION public.use_boost(text) TO postgres, authenticated, ser
 --    и tournament().
 -- 2. Триггеров, представлений, последовательностей и пользовательских типов
 --    в схеме public нет.
--- 3. Функции open_box(), set_fx(), settle_auto(), active_now() и таблицы
---    boxes, effects уже есть в базе, но текущий index.html их не вызывает.
+-- 3. Функции open_box(), set_fx(), settle_auto(), active_now(), shop() и
+--    таблицы boxes, effects используются текущим index.html: ящики, коллекция
+--    эффектов, бустеры.
 -- 4. Комментариев к таблицам, колонкам и функциям в базе нет.
+-- 5. Снимок обновлён 2026-12-23 после миграции достижений
+--    (версия в supabase_migrations.schema_migrations: 20261223073801).
+--    Копия схемы до миграции: supabase/backups/schema_2026-12-23_before_achievements.sql.
