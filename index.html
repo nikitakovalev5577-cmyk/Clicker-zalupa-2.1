@@ -30,6 +30,101 @@ input{width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;margin-
 @keyframes fl{0%{transform:scale(.2);opacity:0}30%{transform:scale(1.2);opacity:1}100%{transform:scale(1);opacity:0}}
 #toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,8px);max-width:88vw;padding:10px 16px;border-radius:12px;background:#2a1650;border:1px solid #ff4fa3;font-weight:700;font-size:14px;text-align:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.ok{border-color:#5af2b0}
+/* Ящики, эффекты клика, достижения */
+.rar1{color:#c9d2dc}.rar2{color:#5ad6ff}.rar3{color:#ffd23f}
+.bxc{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;background:#ffffff10;border:2px solid #ffffff1c;border-radius:16px;padding:12px;margin-bottom:10px}
+.bxc .bxmeta{min-width:0}.bxc button{grid-column:1/-1;width:100%}
+.bxc.t1{border-color:#8fd4ff33}.bxc.t2{border-color:#c79bff55;background:linear-gradient(120deg,#5b2ea622,#ffffff10)}.bxc.t3{border-color:#ffd23f88;background:linear-gradient(120deg,#ffd23f1c,#ff4fa314)}
+.gift{position:relative;width:60px;height:54px;flex:0 0 auto;border-radius:8px;background:linear-gradient(160deg,#9a6230,#5a3310);box-shadow:inset 0 -6px 0 #0003,0 6px 14px #0008}
+.gift::before{content:"";position:absolute;left:50%;top:-5px;bottom:0;width:10px;transform:translateX(-50%);border-radius:3px;background:linear-gradient(#dff4ff,#8fd4ff);box-shadow:0 0 8px #8fd4ff88}
+.gift::after{content:"";position:absolute;left:0;right:0;top:21px;height:9px;background:linear-gradient(#dff4ff,#8fd4ff);box-shadow:0 0 8px #8fd4ff88}
+.gift.t2{background:linear-gradient(160deg,#5b2ea6,#2c1458);box-shadow:inset 0 -6px 0 #0003,0 0 0 2px #c79bff55,0 6px 16px #0008}
+.gift.t2::before,.gift.t2::after{background:linear-gradient(#fff0a8,#ffd23f);box-shadow:0 0 10px #ffd23f88}
+.gift.t3{background:linear-gradient(160deg,#3b2a7a,#1d1035);box-shadow:inset 0 -6px 0 #0004,0 0 0 2px #ffd23faa,0 0 20px #ffd23f77,0 8px 18px #000}
+.gift.t3::before,.gift.t3::after{background:linear-gradient(90deg,#ff8bd8,#ffd23f,#8fffd2,#8fd4ff,#c79bff,#ff8bd8);background-size:200% 100%;box-shadow:0 0 12px #ffd23f;animation:fxRibbon 2s linear infinite}
+@keyframes fxRibbon{to{background-position:200% 0}}
+.gift.big{width:138px;height:120px;border-radius:16px}.gift.big::before{width:22px;top:-9px}.gift.big::after{height:20px;top:46px}
+.fxc{display:flex;align-items:center;gap:10px;background:#ffffff10;border-radius:14px;padding:10px;margin-bottom:8px;border:2px solid transparent}
+.fxc.r1{border-color:#7d879466}.fxc.r2{border-color:#4fd2ff66}.fxc.r3{border-color:#ffd23f88}
+.fxc.act{outline:3px solid #5af2b0;outline-offset:-2px}.fxc.locked{opacity:.62}.fxc.r3:not(.locked){box-shadow:0 0 18px #ffd23f22}
+.fxc .lock{font-size:12px;opacity:.8;max-width:96px;text-align:right}
+.fxpv{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 40%,#ffffff1c,#0000 70%)}
+.fxc .fmeta{flex:1;min-width:0}
+.fxe{position:relative;width:64px;height:64px;flex:0 0 auto;pointer-events:none}
+.fxe::before,.fxe::after{content:"";position:absolute}
+.fx-bubble::before{inset:12px;border-radius:50%;border:2px solid #8fe3ff;background:radial-gradient(circle at 32% 28%,#fff9,#8fe3ff33 45%,transparent 70%);box-shadow:0 0 14px #8fe3ff88,18px -14px 0 -6px #8fe3ffaa,-20px 8px 0 -10px #8fe3ff88;animation:fxRise 1.3s ease-out infinite}
+.fx-bubble::after{inset:24px;border-radius:50%;border:2px solid #d9f6ff;animation:fxRise2 1.1s .25s ease-out infinite}
+@keyframes fxRise{0%{transform:translateY(10px) scale(.6);opacity:0}30%{opacity:1}100%{transform:translateY(-18px) scale(1.1);opacity:0}}
+@keyframes fxRise2{0%{transform:translate(12px,14px) scale(.4);opacity:0}35%{opacity:.9}100%{transform:translate(-6px,-16px) scale(1);opacity:0}}
+.fx-spark::before{inset:10px;border-radius:50%;background:conic-gradient(from 0deg,#ffd23f 0 8%,transparent 8% 25%,#fff 25% 33%,transparent 33% 50%,#ffd23f 50% 58%,transparent 58% 75%,#fff 75% 83%,transparent 83%);-webkit-mask:radial-gradient(circle,transparent 28%,#000 30%);mask:radial-gradient(circle,transparent 28%,#000 30%);animation:fxSpin .9s linear infinite;filter:drop-shadow(0 0 8px #ffd23f)}
+.fx-spark::after{inset:24px;border-radius:50%;background:radial-gradient(circle,#fff 0 35%,#ffd23f 39% 70%,transparent 72%);animation:fxPulse .7s ease-in-out infinite}
+@keyframes fxSpin{to{transform:rotate(360deg)}}
+@keyframes fxPulse{0%,100%{transform:scale(.72)}50%{transform:scale(1.15)}}
+.fx-bolt::before{inset:6px 16px;background:linear-gradient(#fff,#ffe14d 60%,#ffb300);clip-path:polygon(56% 0,18% 56%,44% 56%,30% 100%,82% 42%,56% 42%,76% 0);filter:drop-shadow(0 0 10px #7fe7ff);animation:fxFlick .8s steps(2,end) infinite}
+@keyframes fxFlick{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.92) rotate(4deg)}}
+.fx-fire::before{inset:8px 14px 6px;background:radial-gradient(circle at 50% 75%,#fff6b0 0 18%,#ffd23f 30%,#ff7a18 58%,#e6280f 78%,transparent 80%);border-radius:50% 50% 46% 46%/64% 64% 36% 36%;filter:blur(1px) drop-shadow(0 0 12px #ff7a18);animation:fxFlame .8s ease-in-out infinite}
+.fx-fire::after{inset:26px 24px 6px;background:radial-gradient(circle at 50% 70%,#fff 0 20%,#ffd23f 45%,#ff7a18 75%,transparent 78%);border-radius:50% 50% 45% 45%/70% 70% 30% 30%;animation:fxFlame .6s .15s ease-in-out infinite reverse}
+@keyframes fxFlame{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08,.92) rotate(3deg)}}
+.fx-gold::before{inset:10px;border-radius:50%;border:3px solid #ffd23f;box-shadow:0 0 12px #ffd23f,inset 0 0 10px #ffd23f88,14px -6px 0 -7px #ffe98a,-16px 8px 0 -8px #ffe98a;animation:fxPulse .9s ease-in-out infinite}
+.fx-gold::after{inset:23px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8,#ffd23f 55%,#b8860b);animation:fxSpin 2s linear infinite}
+.fx-galaxy::before{inset:6px;border-radius:50%;background:conic-gradient(from 0deg,#8a5cff,#37d5ff,#ff5fd2,#8a5cff,#37d5ff,#8a5cff);filter:blur(2px);opacity:.9;animation:fxSpin 1.8s linear infinite}
+.fx-galaxy::after{inset:21px;border-radius:50%;background:radial-gradient(circle,#fff 0 12%,#c9b3ff33 30%,transparent 70%);box-shadow:0 0 18px #8a5cff;animation:fxPulse 1.2s ease-in-out infinite}
+.fx-rainbow::before{inset:6px;border-radius:50%;background:conic-gradient(#ff4f4f,#ffb84f,#ffe14d,#5af2b0,#4fd2ff,#8a5cff,#ff5fd2,#ff4f4f);-webkit-mask:radial-gradient(circle,transparent 52%,#000 54%);mask:radial-gradient(circle,transparent 52%,#000 54%);animation:fxSpin 1.4s linear infinite;filter:drop-shadow(0 0 8px #fff6)}
+.fx-prism::before{inset:6px;background:conic-gradient(#fff,#ff9bd0,#ffe36b,#8fffd2,#8fd4ff,#c79bff,#fff);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:fxPrism 1.5s ease-in-out infinite;filter:drop-shadow(0 0 10px #ffffffaa)}
+.fx-prism::after{inset:21px;background:linear-gradient(135deg,#fff 0 20%,transparent 22% 46%,#fff 48% 60%,transparent 62%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:fxSpin 2.4s linear infinite}
+@keyframes fxPrism{0%,100%{transform:rotate(-8deg) scale(.96)}50%{transform:rotate(8deg) scale(1.06)}}
+.fx-aurora::before{inset:4px 2px;background:linear-gradient(115deg,transparent 10%,#5af2b0 30%,#4fd2ff 48%,#a06bff 66%,transparent 85%);border-radius:50%;filter:blur(5px);animation:fxAurora 1.8s ease-in-out infinite}
+.fx-aurora::after{inset:14px 12px;background:linear-gradient(65deg,transparent 15%,#ff9bd0 35%,#5af2b0 55%,#4fd2ff 72%,transparent 88%);border-radius:50%;filter:blur(6px);animation:fxAurora 1.3s ease-in-out infinite reverse}
+@keyframes fxAurora{0%,100%{transform:translateX(-4px) skewX(-8deg) scaleY(.92)}50%{transform:translateX(5px) skewX(8deg) scaleY(1.06)}}
+.fx-crown::before{inset:8px 5px;background:linear-gradient(#fff3b0,#ffd23f 45%,#c98a00);clip-path:polygon(8% 82%,0 24%,28% 52%,50% 6%,72% 52%,100% 24%,92% 82%);filter:drop-shadow(0 0 10px #ffd23f);animation:fxCrown 1.2s ease-in-out infinite}
+.fx-crown::after{inset:35px 10px 8px;background:linear-gradient(#ffd23f,#b8860b);clip-path:polygon(0 0,100% 0,92% 100%,8% 100%);animation:fxCrown 1.2s ease-in-out infinite}
+@keyframes fxCrown{0%,100%{transform:translateY(2px) scale(.96)}50%{transform:translateY(-3px) scale(1.05)}}
+.fxhit{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;z-index:7;animation:fxOut .35s ease-in forwards;animation-delay:.75s}
+.fxhit .fxe::before,.fxhit .fxe::after{animation-iteration-count:1!important}
+@keyframes fxOut{to{opacity:0}}
+.achc{background:#ffffff10;border:2px solid #ffffff1c;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.achc.done{border-color:#5af2b088;box-shadow:0 0 16px #5af2b022}.achc.got{opacity:.72}
+.achc .achh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.achc .bar{height:8px;border-radius:99px;background:#ffffff1c;overflow:hidden;margin:8px 0}
+.achc .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5af2b0,#ffd23f);transition:width .4s}
+.achc .achf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.achc .achf button{padding:7px 12px;font-size:13px}
+#boxov{z-index:15;background:radial-gradient(circle at 50% 42%,#3a1d6ee6,#0b0618f7 72%)}
+#boxov.t2{background:radial-gradient(circle at 50% 42%,#3a1d6ef2,#120726fa 72%)}
+#boxov.t3{background:radial-gradient(circle at 50% 42%,#5a2a6af2,#0b0618fa 72%)}
+.boxx{width:100%;max-width:360px;text-align:center;position:relative}
+.bxstage{position:relative;width:100%;height:300px;display:grid;place-items:center;perspective:700px}
+.bxtitle{position:absolute;top:4px;left:0;right:0;font-weight:800;font-size:15px;letter-spacing:.04em;opacity:.9}
+.bxhint{position:absolute;bottom:6px;left:0;right:0;font-size:13px;opacity:.75}
+.bxrays{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;opacity:0;pointer-events:none;background:conic-gradient(from 0deg,#fff0 0 10%,#fff5 10% 12%,#fff0 12% 25%,#fff5 25% 27%,#fff0 27% 50%,#fff5 50% 52%,#fff0 52% 75%,#fff5 75% 77%,#fff0 77%);filter:blur(1px);transition:opacity .3s}
+#boxov.open .bxrays,#boxov.reveal .bxrays{opacity:.7;animation:fxSpin 6s linear infinite}
+#boxov.t2 .bxrays{background:conic-gradient(from 0deg,#c79bff00 0 9%,#c79bffaa 11%,#c79bff00 13% 24%,#ffd23faa 26%,#ffd23f00 28% 49%,#c79bffaa 51%,#c79bff00 53% 74%,#ffd23faa 76%,#ffd23f00 78%)}
+#boxov.t3 .bxrays{background:conic-gradient(from 0deg,#ffd23f00 0 8%,#ffd23fcc 10%,#ffd23f00 12% 22%,#ff8bd8cc 24%,#ff8bd800 28% 48%,#8fd4ffcc 50%,#8fd4ff00 52% 72%,#ffd23fcc 74%,#ffd23f00 76%)}
+#boxov.shake .gift{animation:bxShake var(--bs,.7s) ease-in-out infinite;transform-origin:50% 100%}
+#boxov.open .gift{animation:bxOpen .6s forwards;transform-origin:50% 100%}
+@keyframes bxShake{0%,100%{transform:rotate(0) translateY(0)}15%{transform:rotate(-7deg) translateY(-5px) scale(1.04)}30%{transform:rotate(6deg) scale(1.06)}45%{transform:rotate(-5deg) scale(1.04)}60%{transform:rotate(4deg) translateY(-2px)}75%{transform:rotate(-2deg)}}
+@keyframes bxOpen{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(2.6);opacity:0;filter:brightness(2.2)}}
+.burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:3}
+.burst .pt{position:absolute;left:-4px;top:-4px;width:9px;height:9px;border-radius:2px;background:var(--c);box-shadow:0 0 8px var(--c);animation:pt .95s var(--t,.9s) cubic-bezier(.15,.7,.3,1) forwards}
+@keyframes pt{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.4) rotate(var(--r));opacity:0}}
+.bxres{position:relative;z-index:2;width:100%;max-width:320px;padding:16px 14px;border-radius:20px;background:#1c1038f2;border:2px solid #ffffff22;opacity:0;transform:translateY(16px) scale(.92);transition:opacity .25s,transform .32s cubic-bezier(.2,1.5,.4,1)}
+#boxov.reveal .bxres{opacity:1;transform:none}
+.bxres.r1{border-color:#9fb4cc99;box-shadow:0 0 30px #9fb4cc33}
+.bxres.r2{border-color:#4fd2ffaa;box-shadow:0 0 34px #4fd2ff55}
+.bxres.r3{border-color:#ffd23f;box-shadow:0 0 44px #ffd23f77,0 0 90px #ff4fa333}
+.bxres .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:800;font-size:12px;margin-bottom:6px;background:#5af2b0;color:#10251c;letter-spacing:.03em}
+.bxres .badge.dup{background:#ffffff22;color:#fff}
+.bxres .rpv{position:relative;width:118px;height:118px;margin:4px auto 8px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#ffffff24,#0000 70%)}
+.bxres.r1 .rpv{box-shadow:0 0 0 2px #9fb4cc66}.bxres.r2 .rpv{box-shadow:0 0 0 2px #4fd2ff77,0 0 24px #4fd2ff55}.bxres.r3 .rpv{box-shadow:0 0 0 3px #ffd23f99,0 0 34px #ffd23f88}
+.bxres.newfx .rpv{animation:rpvPulse 1.6s ease-in-out infinite}
+@keyframes rpvPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.bxres .rpv .fxe{transform:scale(1.65);animation:fxNewIn .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes fxNewIn{0%{transform:scale(.2) rotate(-40deg);opacity:0}100%{transform:scale(1.65) rotate(0);opacity:1}}
+.bxres .rlab{font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:12px}
+.bxres .rname{font-size:24px;font-weight:900;margin:2px 0 6px}
+.bxres .bxclose{margin-top:12px;opacity:0;pointer-events:none}
+#boxov.reveal .bxclose{opacity:1;pointer-events:auto;transition:opacity .3s .1s}
+#boxov.fxgain .bxres{padding-top:20px}
 h3{margin:12px 0 8px}
 </style></head><body>
 <header><div><small>Баланс</small><b id="bal">0</b></div><div><small>Бутылки</small><b id="bot">0</b></div><div><small>За нажатие</small><b id="per">+1</b></div></header>
@@ -37,30 +132,37 @@ h3{margin:12px 0 8px}
 <main>
 <section id="home" class="tab on"><img id="face" alt="" draggable="false"></section>
 <section id="chars" class="tab"><div id="clist" class="grid"></div></section>
-<section id="shop" class="tab"><div class="row"><div>Сила пальца<br><small id="lvl"></small></div><button id="up"></button></div><h3>Бусты за бутылки 🍾</h3><small>1 бутылка за 100 нажатий</small><div id="boosts"></div></section>
+<section id="shop" class="tab"><div class="row"><div>Сила пальца<br><small id="lvl"></small></div><button id="up"></button></div><h3>Бусты за бутылки 🍾</h3><small>1 бутылка за 100 нажатий</small><div id="boosts"></div><h3>Ящики за бутылки 🎁</h3><small>В ящике случайный эффект клика. Повтор даёт часть бутылок назад.</small><div id="boxes"></div><h3>Эффекты клика ✨</h3><small>Выбери эффект, который появится при нажатии.</small><div id="fxlist"></div><button id="fxoff" class="wide">Без эффекта</button></section>
 <section id="rank" class="tab"><button id="find" class="wide">Найти меня</button><p id="myplace"></p><div id="top"></div></section>
-<section id="prof" class="tab"><div id="plist"></div><button id="reset" class="wide">Сбросить прогресс</button><button id="out" class="wide">Выйти</button><div id="admin"></div></section>
+<section id="prof" class="tab"><div id="plist"></div><h3>Достижения 🏅</h3><div id="ach"></div><button id="reset" class="wide">Сбросить прогресс</button><button id="out" class="wide">Выйти</button><div id="admin"></div></section>
 </main>
 <nav id="nav"><button data-t="home" class="on">🏠<br>Главная</button><button data-t="chars">🎭<br>Персонажи</button><button data-t="shop">🛒<br>Магазин</button><button data-t="rank">🏆<br>Рейтинг</button><button data-t="prof">👤<br>Профиль</button></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="auth" class="over on"><div class="box"><h1>Class Clicker</h1><input id="nick" placeholder="Никнейм (3-16 символов)" maxlength="16"><input id="pass" type="password" placeholder="Пароль (от 6 символов)"><p id="err"></p><button id="reg" class="wide">Регистрация</button><button id="log" class="wide">Войти</button><p><small>Запомни пароль: восстановить его нельзя.</small></p></div></div>
 <div id="dlg" class="over"><div class="box"><p id="q"></p><button id="yes" class="wide">Да</button><button id="no" class="wide">Отмена</button></div></div>
+<div id="boxov" class="over"><div class="boxx bxstage" id="boxstage"></div></div>
 <script>
 const API='https://hsibloalewvzmvdgtwdp.supabase.co',KEY='sb_publishable_Te1rdDEabMl6L9pl4dlaHg_Ng_pG90z';
 const PRICE={c1:0,c2:500,c3:2000,c4:5000,c5:12000,c6:30000,c7:80000};
+const RAR=['','Обычный','Редкий','Легендарный'];
 const PEND_KEY='cc_pend';
-const $=i=>document.getElementById(i),fmt=n=>Number(n).toLocaleString('ru');
+const $=i=>document.getElementById(i),fmt=n=>Number(n).toLocaleString('ru'),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ses=(()=>{try{return JSON.parse(localStorage.getItem('cc_ses')||'null')}catch(e){localStorage.removeItem('cc_ses');return null}})();
-let me=null,T={},skew=0,pending=0,sending=0,hiding=0,isAdmin=false,out=false,queue=Promise.resolve(),SH={boosters:[],inv:{}},shownB='';
+let me=null,T={},skew=0,pending=0,sending=0,hiding=0,isAdmin=false,out=false,queue=Promise.resolve(),SH={boosters:[],inv:{},boxes:[],effects:[]},ACH={items:[]},achErr=false,boxBusy=false,claimBusy='',boxTimers=[],shownB='',shownBx='',shownFx='',shownAch='';
 const left=()=>me&&me.boost_until?Math.max(0,Math.ceil((Date.parse(me.boost_until)-Date.now()-skew)/1000)):0;
 const perNow=()=>(1+me.power_lvl)*(left()&&me.boost_mult>1?me.boost_mult:1);
 async function shop(){SH=await rpc('shop');render()}
+async function refreshAch(silent){
+ try{const d=await rpc('achievements_state');ACH=d&&Array.isArray(d.items)?d:{items:[]};achErr=false}
+ catch(e){achErr=true;if(!silent)throw e}
+ render();
+}
 
 let toastT=0;
 function toast(text,ok){const t=$('toast');t.textContent=text;t.className='on'+(ok?' ok':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',ok?1800:3200)}
 
 class ApiError extends Error{constructor(msg,status,code){super(msg);this.status=status;this.code=code}}
-const ERRORS={forbidden:'Недостаточно прав',bad_duration:'Время турнира: от 1 минуты до 30 дней',bad_nickname:'Ник: 3-16 букв, цифр или _',nickname_taken:'Этот ник занят',not_authenticated:'Войди в аккаунт заново'};
+const ERRORS={forbidden:'Недостаточно прав',bad_duration:'Время турнира: от 1 минуты до 30 дней',bad_nickname:'Ник: 3-16 букв, цифр или _',nickname_taken:'Этот ник занят',not_authenticated:'Войди в аккаунт заново',banned:'Аккаунт заблокирован',not_completed:'Достижение ещё не выполнено',already_claimed:'Награда уже получена',bad_achievement:'Достижение не найдено'};
 function errText(e){
  const code=(e&&e.code)||'',m=String((e&&e.message)||e||'');
  if(code==='network')return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.';
@@ -134,6 +236,7 @@ async function tour(){T=await req('/rest/v1/rpc/tournament');skew=Date.parse(T.n
 async function start(){
  const p=await rpc('get_me');if(!p||!p.id){localStorage.removeItem('cc_ses');$('err').textContent='Войди в аккаунт заново';return}
  me=p;await tour();isAdmin=await rpc('is_admin');await shop();
+ refreshAch(1);
  restorePending();
  $('auth').classList.remove('on');render();board().catch(e=>toast(errText(e)));if(isAdmin)admin();
 }
@@ -202,6 +305,15 @@ function render(){
  $('reset').disabled=!on;
  const bl=SH.boosters.map(b=>{const q=SH.inv[b.id]||0;return `<div class="row"><div>${b.name}<br><small>${b.seconds} с · ${b.price} 🍾 · в запасе ${q}</small></div><div><button data-buy="${b.id}" ${me.bottles<b.price?'disabled':''}>Купить</button> <button data-use="${b.id}" ${!q||!on||left()?'disabled':''}>Активировать</button></div></div>`}).join('');
  if(bl!==shownB)$('boosts').innerHTML=shownB=bl;
+ const bxl=(SH.boxes||[]).map(b=>{const t=boxTier(b);return `<div class="bxc t${t}"><div class="gift t${t}"></div><div class="bxmeta"><b>${esc(b.name)}</b><br><small>Обычный ${b.w1}% · Редкий ${b.w2}% · Легендарный ${b.w3}%<br>Повтор: возврат ${b.refund_pct}% бутылок</small></div><button data-box="${esc(b.id)}" ${boxBusy||me.banned||me.bottles<b.price?'disabled':''}>Открыть · ${fmt(b.price)} 🍾</button></div>`}).join('')||'<div class="row"><small>Ящики появятся после обновления магазина.</small></div>';
+ if(bxl!==shownBx)$('boxes').innerHTML=shownBx=bxl;
+ const fxl=allFx().map(f=>{const r=fxRar(f),sid=fxSafe(f.id),owned=(SH.inv['fx_'+f.id]||0)>0,act=me.fx===f.id;
+  const actbtn=owned?`<button data-fx="${esc(f.id)}" ${act||me.banned?'disabled':''}>${act?'Выбран':'Выбрать'}</button>`:`<span class="lock">${f.exclusive?'За достижение «'+esc(f.ach.name)+'»':'Из ящиков'}</span>`;
+  return `<div class="fxc r${r} ${act?'act':''} ${owned?'':'locked'}"><div class="fxpv"><div class="fxe fx-${sid}"></div></div><div class="fmeta"><b>${esc(f.name)}</b><br><small class="rar${r}">${RAR[r]}${f.exclusive?' · эксклюзив':''}</small><br><small>${owned?(act?'Активен на кликах':'Есть в коллекции'):'Ещё не открыт'}</small></div><div>${actbtn}</div></div>`}).join('')||'<div class="row"><small>Эффекты пока недоступны.</small></div>';
+ if(fxl!==shownFx)$('fxlist').innerHTML=shownFx=fxl;
+ $('fxoff').disabled=!me.fx||me.banned;
+ const ahl=achHtml();
+ if(ahl!==shownAch)$('ach').innerHTML=shownAch=ahl;
  const ph=[['Ник',me.nickname],['Заработано',fmt(me.total)],['Нажатий',fmt(me.taps)],['Улучшений',me.power_lvl],['Место',$('myplace').dataset.p||'—']].map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')+(me.banned?'<p>Аккаунт заблокирован</p>':'');
  if(ph!==shownP)$('plist').innerHTML=shownP=ph;
 }
@@ -224,8 +336,9 @@ $('face').addEventListener('pointerdown',e=>{
  const f=$('face');f.classList.add('hit');setTimeout(()=>f.classList.remove('hit'),80);
  if(navigator.vibrate)navigator.vibrate(10);
  const d=document.createElement('div');d.className='fl';d.textContent='+'+perNow();d.style.left=e.clientX+'px';d.style.top=e.clientY-30+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),800);
+ if(me.fx)spawnFx(e.clientX,e.clientY,me.fx);
 });
-$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tab,nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='rank'||b.dataset.t==='prof'){board().catch(e=>toast(errText(e)));if(isAdmin)admin()}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tab,nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='rank'||b.dataset.t==='prof'){board().catch(e=>toast(errText(e)));if(isAdmin)admin()}if(b.dataset.t==='prof'||b.dataset.t==='shop')refreshAch(1)};
 $('clist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  const cid=b.dataset.id,own=!!b.dataset.own;
  if(!live())return toast('Турнир не идёт');
@@ -271,6 +384,136 @@ $('boosts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {b
   const f=document.createElement('div');f.id='flash';f.textContent='⚡ '+bs.name;document.body.appendChild(f);setTimeout(()=>f.remove(),1200);
  }).catch(e=>toast(errText(e)));
 };
+$('boxes').onclick=e=>{const b=e.target.closest('button[data-box]');if(!b)return;openBox(b.dataset.box)};
+$('fxlist').onclick=e=>{const b=e.target.closest('button[data-fx]');if(!b)return;pickFx(b.dataset.fx)};
+$('fxoff').onclick=()=>pickFx('');
+$('ach').onclick=e=>{const b=e.target.closest('button[data-claim]');if(!b)return;claimAch(b.dataset.claim)};
+function boxTier(b){
+ if(b.id==='b1')return 1;if(b.id==='b2')return 2;if(b.id==='b3')return 3;
+ const i=(SH.boxes||[]).indexOf(b);return i<=0?1:i===1?2:3;
+}
+const fxSafe=id=>/^[a-z0-9_]{2,32}$/.test(String(id))?String(id):'spark';
+const fxRar=f=>Math.min(3,Math.max(1,Number(f.rarity)||1));
+function allFx(){
+ const list=(SH.effects||[]).slice(),have={};
+ list.forEach(f=>have[f.id]=1);
+ ACH.items.forEach(a=>{if(a.fx&&!have[a.fx]){have[a.fx]=1;list.push({id:a.fx,name:a.fx_name||a.fx,rarity:3,exclusive:true,ach:a})}});
+ return list;
+}
+function spawnFx(x,y,id){
+ if(!/^[a-z0-9_]{2,32}$/.test(String(id)))return;
+ const d=document.createElement('div');d.className='fxhit';d.innerHTML='<div class="fxe fx-'+id+'"></div>';d.style.left=x+'px';d.style.top=y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),1200);
+}
+function pickFx(fid){
+ if(me.banned)return toast('Аккаунт заблокирован');
+ if(fid&&!(SH.inv['fx_'+fid]||0))return toast('Этого эффекта нет в коллекции');
+ if((me.fx||'')===fid)return;
+ queue=queue.then(async()=>{
+  await flush();
+  const r=await rpc('set_fx',{fid});
+  if(r&&r.id){me=r;render()}
+  const ok=fid?me.fx===fid:!me.fx;
+  if(!ok)return toast(me.banned?'Аккаунт заблокирован':'Эффект не выбран');
+  toast(fid?'Эффект выбран ✨':'Эффект убран',true);
+ }).catch(e=>toast(errText(e)));
+}
+async function openBox(bid){
+ if(boxBusy)return;
+ const box=(SH.boxes||[]).find(x=>x.id===bid);if(!box)return;
+ if(me.banned)return toast('Аккаунт заблокирован');
+ if(me.bottles<box.price)return toast('Не хватает бутылок: нужно '+fmt(box.price));
+ boxBusy=true;render();
+ let r=null,fail=null;
+ await (queue=queue.then(async()=>{
+  await flush();
+  if(!me||me.banned){fail={code:'banned'};return}
+  if(me.bottles<box.price){fail={code:'poor'};return}
+  r=await rpc('open_box',{bid});
+ }).catch(e=>{fail=e}));
+ try{const p=await rpc('get_me');if(p&&p.id){me=p;render()}}catch(e){}
+ try{await shop()}catch(e){}
+ refreshAch(1);
+ if(fail||!r||!r.id){
+  boxBusy=false;render();
+  const msg=fail?(fail.code==='banned'?'Аккаунт заблокирован':fail.code==='poor'?'Не хватает бутылок: нужно '+fmt(box.price):errText(fail)+' Проверь баланс: ящик мог открыться.'):'Аккаунт заблокирован';
+  toast(msg);
+  return;
+ }
+ playBox(box,r);
+}
+function clearBoxTimers(){boxTimers.forEach(clearTimeout);boxTimers=[]}
+function closeBoxOv(){clearBoxTimers();const ov=$('boxov');ov.className='over';ov.style.removeProperty('--bs');$('boxstage').innerHTML='';boxBusy=false;render()}
+function burst(host,tier){
+ const n=tier===3?28:tier===2?18:10;
+ const cols=tier===3?['#ffd23f','#ff8bd8','#8fffd2','#8fd4ff','#fff']:tier===2?['#c79bff','#ffd23f','#5ad6ff','#fff']:['#8fd4ff','#dfe9f5','#fff'];
+ let h='';
+ for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,d=70+Math.random()*(tier===3?150:tier===2?110:75);
+  h+=`<span class="pt" style="--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px;--c:${cols[i%cols.length]};--r:${Math.random()*360}deg;--t:${(.7+Math.random()*.5).toFixed(2)}s"></span>`}
+ host.insertAdjacentHTML('beforeend','<div class="burst">'+h+'</div>');
+}
+function playBox(box,res){
+ clearBoxTimers();
+ const tier=boxTier(box),rar=Math.min(3,Math.max(1,Number(res.rarity)||1));
+ const ov=$('boxov'),st=$('boxstage');
+ boxBusy=true;
+ ov.className='over on boxov t'+tier+' shake';
+ ov.style.setProperty('--bs',tier===3?'1s':tier===2?'.82s':'.68s');
+ st.innerHTML=`<div class="bxrays"></div><div class="bxtitle">${esc(box.name)}</div><div class="gift big t${tier}"></div><div class="bxhint">${tier===3?'Легендарный ящик открывается…':tier===2?'Редкий ящик открывается…':'Ящик открывается…'}</div>`;
+ const shake=tier===3?1150:tier===2?900:700;
+ boxTimers.push(setTimeout(()=>{ov.className='over on boxov t'+tier+' open';burst(st,tier)},shake));
+ boxTimers.push(setTimeout(()=>{
+  const isNew=!res.dup;
+  ov.className='over on boxov t'+tier+' reveal r'+rar+(isNew?' newfx':'');
+  st.innerHTML=`<div class="bxrays"></div><div class="bxres r${rar}"><div class="badge ${isNew?'':'dup'}">${isNew?'Новый эффект!':'Повтор'}</div><div class="rpv"><div class="fxe fx-${fxSafe(res.id)}"></div></div><div class="rlab rar${rar}">${RAR[rar]}</div><div class="rname">${esc(res.name)}</div><small>${isNew?'Эффект добавлен в коллекцию. Выбери его в магазине.':'Такой эффект уже был. Возврат: +'+fmt(res.refund||0)+' 🍾'}</small><button class="wide bxclose" id="bxok">Забрать</button></div>`;
+  $('bxok').onclick=closeBoxOv;
+  if(isNew)burst(st,Math.max(tier,2));else burst(st,Math.min(tier,2));
+ },shake+650));
+}
+function showFxGain(fxId,fxName,source){
+ clearBoxTimers();
+ const ov=$('boxov'),st=$('boxstage');
+ boxBusy=true;render();
+ ov.className='over on boxov fxgain';
+ st.innerHTML=`<div class="bxrays"></div><div class="bxres r3 newfx fxgainbox"><div class="badge">Эксклюзивный эффект!</div><div class="rpv"><div class="fxe fx-${fxSafe(fxId)}"></div></div><div class="rlab rar3">Легендарный · Эксклюзив</div><div class="rname">${esc(fxName)}</div><small>${esc(source)}<br>Эффект добавлен в коллекцию.</small><button class="wide bxclose" id="bxok">Забрать</button></div>`;
+ burst(st,3);
+ $('bxok').onclick=closeBoxOv;
+ boxTimers.push(setTimeout(()=>{if($('boxov').classList.contains('fxgain'))$('boxov').classList.add('reveal')},40));
+}
+function achHtml(){
+ if(!ACH.items.length)return achErr?'<div class="row"><small>Достижения пока недоступны: сервер ещё не обновлён.</small></div>':'<div class="row"><small>Загрузка достижений…</small></div>';
+ return ACH.items.map(a=>{
+  const tgt=Math.max(1,Number(a.target)||1),pr=Math.max(0,Math.min(Number(a.progress)||0,tgt)),pct=Math.round(pr/tgt*100);
+  const rw=[a.coins?fmt(a.coins)+' монет':'',a.bottles?a.bottles+' 🍾':'',a.fx?'эффект «'+esc(a.fx_name||a.fx)+'»':''].filter(Boolean).join(' + ')||'без награды';
+  const btn=a.claimed?'<button disabled>Получено</button>':(a.done?`<button data-claim="${esc(a.id)}" ${claimBusy||me.banned?'disabled':''}>Получить</button>`:`<button disabled>${fmt(pr)} / ${fmt(tgt)}</button>`);
+  return `<div class="achc ${a.done?'done':''} ${a.claimed?'got':''}"><div class="achh"><b>${esc(a.name)}</b>${a.fx?'<small class="rar3">Эксклюзивный эффект</small>':''}</div><small>${esc(a.descr)}</small><div class="bar"><i style="width:${pct}%"></i></div><div class="achf"><small>${fmt(pr)} / ${fmt(tgt)} · Награда: ${rw}</small>${btn}</div></div>`;
+ }).join('');
+}
+function claimAch(aid){
+ if(claimBusy||!aid)return;
+ if(me.banned)return toast('Аккаунт заблокирован');
+ const a=ACH.items.find(x=>x.id===aid);
+ claimBusy=aid;render();
+ queue=queue.then(async()=>{
+  await flush();
+  const r=await rpc('claim_achievement',{aid});
+  if(r&&r.profile&&r.profile.id)me=r.profile;
+  if(r&&r.ok){
+   render();
+   const parts=[];
+   if(r.coins)parts.push('+'+fmt(r.coins)+' монет');
+   if(r.bottles)parts.push('+'+r.bottles+' 🍾');
+   if(r.fx)parts.push('эффект «'+(r.fx_name||(a&&a.fx_name)||r.fx)+'»');
+   toast('Награда получена: '+parts.join(', '),true);
+  }else{
+   const why=r&&r.reason;
+   toast(why==='already_claimed'?'Награда уже получена':why==='not_completed'?'Достижение ещё не выполнено':why==='banned'?'Аккаунт заблокирован':why==='bad_achievement'?'Достижение не найдено':'Награда не получена');
+  }
+  await shop().catch(()=>{});
+  await refreshAch(1);
+  render();
+  if(r&&r.ok&&r.fx)showFxGain(r.fx,r.fx_name||(a&&a.fx_name)||r.fx,'Достижение «'+((a&&a.name)||aid)+'»');
+ }).catch(e=>toast(errText(e))).finally(()=>{claimBusy='';render()});
+}
 $('reset').onclick=()=>ask('Вы точно хотите сбросить прогресс? Очки в рейтинге тоже обнулятся.',()=>{
  if(!live())return toast('Турнир не идёт');
  pending=0;savePending();
@@ -293,7 +536,7 @@ $('admin').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   ask(`Установить: ${d} д ${h} ч ${m} мин?`,()=>{rpc('admin_start',{mins}).then(async()=>{await tour();await admin();render();toast('Время турнира изменено',true)}).catch(fail)})}
  else if(b.id==='wipe')ask('Обнулить очки ВСЕХ игроков и остановить таймер? Отменить нельзя.',()=>{rpc('admin_reset').then(async()=>{await tour();await start()}).catch(fail)});
  else if(b.dataset.save){const bid=b.dataset.save;rpc('admin_set_booster',{bid,pr:+$('p_'+bid).value,secs:+$('s_'+bid).value}).then(async()=>{await shop();toast('Сохранено',true)}).catch(fail)}
- else if(b.id==='wipex')ask('Обнулить бутылки и бусты у всех?',()=>{rpc('admin_wipe_extras').then(()=>start()).catch(fail)});
+ else if(b.id==='wipex')ask('Обнулить бутылки, бусты и достижения у всех?',()=>{rpc('admin_wipe_extras').then(()=>start()).catch(fail)});
  else ask(b.dataset.ban?'Заблокировать игрока?':'Разблокировать игрока?',()=>{rpc('admin_ban',{pid:b.dataset.id,b:!!b.dataset.ban}).then(()=>{admin();board().catch(fail)}).catch(fail)});
 };
 
@@ -312,7 +555,7 @@ setInterval(()=>{
  if(hadBoost&&!l)render();
  hadBoost=l>0;
 },500);
-setInterval(()=>{if(!me)return;if($('rank').classList.contains('on'))board().catch(()=>{});tour().then(render).catch(()=>{})},5000);
+setInterval(()=>{if(!me)return;if($('rank').classList.contains('on'))board().catch(()=>{});if($('prof').classList.contains('on'))refreshAch(1);tour().then(render).catch(()=>{})},5000);
 const sm=sessionStorage.getItem('cc_msg');if(sm){sessionStorage.removeItem('cc_msg');$('err').textContent=sm}
 if(ses)start().catch(e=>{$('err').textContent=errText(e)});
 </script></body></html>
