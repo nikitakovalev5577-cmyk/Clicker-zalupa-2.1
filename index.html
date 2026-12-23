@@ -51,7 +51,7 @@ const PRICE={c1:0,c2:500,c3:2000,c4:5000,c5:12000,c6:30000,c7:80000};
 const PEND_KEY='cc_pend';
 const $=i=>document.getElementById(i),fmt=n=>Number(n).toLocaleString('ru');
 let ses=(()=>{try{return JSON.parse(localStorage.getItem('cc_ses')||'null')}catch(e){localStorage.removeItem('cc_ses');return null}})();
-let me=null,T={},skew=0,pending=0,sending=0,hiding=0,isAdmin=false,queue=Promise.resolve(),SH={boosters:[],inv:{}},shownB='';
+let me=null,T={},skew=0,pending=0,sending=0,hiding=0,isAdmin=false,out=false,queue=Promise.resolve(),SH={boosters:[],inv:{}},shownB='';
 const left=()=>me&&me.boost_until?Math.max(0,Math.ceil((Date.parse(me.boost_until)-Date.now()-skew)/1000)):0;
 const perNow=()=>(1+me.power_lvl)*(left()&&me.boost_mult>1?me.boost_mult:1);
 async function shop(){SH=await rpc('shop');render()}
@@ -94,7 +94,7 @@ async function req(path,body,token,keepalive){
 }
 function keep(s){ses={a:s.access_token,r:s.refresh_token,exp:Date.now()+(s.expires_in-60)*1000};localStorage.setItem('cc_ses',JSON.stringify(ses))}
 async function refreshSession(){keep(await req('/auth/v1/token?grant_type=refresh_token',{refresh_token:ses.r}))}
-function logout(msg){localStorage.removeItem('cc_ses');localStorage.removeItem(PEND_KEY);if(msg)sessionStorage.setItem('cc_msg',msg);location.reload()}
+function logout(msg){out=true;pending=0;sending=0;hiding=0;localStorage.removeItem('cc_ses');localStorage.removeItem(PEND_KEY);if(msg)sessionStorage.setItem('cc_msg',msg);location.reload()}
 const isAuthFail=e=>!!e&&(e.status===401||/jwt|token|session/i.test(e.message||''));
 async function rpc(name,args,tried){
  if(!ses||!ses.a||!ses.r)throw new ApiError('not_authenticated',401,'');
@@ -149,6 +149,7 @@ function run(name,args,check){
 // Клики, которые не успели уйти на сервер, храним в localStorage.
 // Если вкладку закрыть или обновить, они отправятся при следующем входе.
 function savePending(){
+ if(out)return;
  try{
   const n=pending+sending+hiding;
   if(n>0&&me)localStorage.setItem(PEND_KEY,JSON.stringify({uid:me.id,n}));
@@ -170,7 +171,7 @@ async function flush(){
 }
 // При закрытии или скрытии вкладки отправляем клики с keepalive.
 function sendOnHide(){
- if(!pending||!live()||!ses||!ses.a)return;
+ if(out||!pending||!live()||!ses||!ses.a)return;
  const chunks=[];
  while(pending>0){const n=Math.min(pending,100);pending-=n;hiding+=n;chunks.push(n)}
  savePending();
