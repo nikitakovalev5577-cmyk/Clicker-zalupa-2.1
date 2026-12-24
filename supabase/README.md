@@ -77,7 +77,8 @@
   `buy_bottle_upgrade()`, `buy_boost_upgrade()`, внутренний расчёт
   `settle_autoclicker()` (вызывается из `get_me()` и `sync_taps()`);
 - новые цены персонажей в `char_price()`: `c8`…`c13` продаются, `c5` и `c6`
-  сняты с продажи (у купивших остаются);
+  сняты с продажи (у купивших остаются); `c13` затем удалён миграцией
+  `2026-12-24_remove_c13.sql`;
 - обновлённые `get_me()`, `sync_taps()`, `use_boost()`, `reset_me()`,
   `admin_reset()`, `admin_wipe_extras()`.
 
