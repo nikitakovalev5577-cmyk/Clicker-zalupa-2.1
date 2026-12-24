@@ -2,13 +2,15 @@
 -- Class Clicker — схема базы и серверные функции Supabase
 -- =====================================================================
 -- Проект: Zalupa clicker (ref: hsibloalewvzmvdgtwdp), регион eu-west-1.
--- Снимок снят 2026-12-22, обновлён 2026-12-23 после миграции достижений
--- (только чтением системных таблиц, pg_catalog и pg_get_functiondef).
+-- Снимок снят 2026-12-22, обновлён 2026-12-23 после миграции достижений,
+-- затем 2026-12-24 после миграции версии 3.0 (колесо, подарки, автокликер,
+-- улучшения, новые персонажи).
 --
 -- Это описание структуры, а не миграция. Не запускай файл на рабочей базе.
 --
--- Что внутри: 9 таблиц, индексы, RLS-политики, права доступа и 28 функций
--- (RPC), которые вызывает приложение.
+-- Что внутри: 12 таблиц, индексы, RLS-политики, права доступа и 38 функций
+-- (RPC), которые вызывает приложение. Полные определения новых и изменённых
+-- функций версии 3.0 лежат в supabase/2026-12-23_v3_wheel_gifts_auto.sql.
 --
 -- Чего НЕТ намеренно:
 --   * строк данных (игроки, инвентарь, настройки турнира);
@@ -103,7 +105,14 @@ CREATE TABLE public.profiles (
   auto_at timestamp with time zone,
   fx text,
   boxes_opened integer NOT NULL DEFAULT 0,
+  auto_lvl integer NOT NULL DEFAULT 0,
+  ac_at timestamp with time zone,
+  bottle_lvl integer NOT NULL DEFAULT 0,
+  boost_lvl integer NOT NULL DEFAULT 0,
   CONSTRAINT profiles_pkey PRIMARY KEY (id),
+  CONSTRAINT profiles_auto_lvl_check CHECK (((auto_lvl >= 0) AND (auto_lvl <= 50))),
+  CONSTRAINT profiles_bottle_lvl_check CHECK (((bottle_lvl >= 0) AND (bottle_lvl <= 20))),
+  CONSTRAINT profiles_boost_lvl_check CHECK (((boost_lvl >= 0) AND (boost_lvl <= 20))),
   CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
 );
 
@@ -150,11 +159,60 @@ CREATE TABLE public.player_achievements (
   CONSTRAINT player_achievements_ach_fkey FOREIGN KEY (achievement_id) REFERENCES public.achievements(id) ON DELETE CASCADE
 );
 
+-- Награды колеса фортуны (веса не отдаются клиенту, 11 строк). Строки не выгружаются.
+CREATE TABLE public.wheel_rewards (
+  id text NOT NULL,
+  label text NOT NULL,
+  kind text NOT NULL,
+  amount integer NOT NULL,
+  item_id text,
+  weight integer NOT NULL,
+  rarity integer NOT NULL DEFAULT 1,
+  sort integer NOT NULL DEFAULT 0,
+  CONSTRAINT wheel_rewards_pkey PRIMARY KEY (id),
+  CONSTRAINT wheel_rewards_kind_check CHECK ((kind = ANY (ARRAY['coins'::text, 'bottles'::text, 'booster'::text]))),
+  CONSTRAINT wheel_rewards_amount_check CHECK ((amount > 0)),
+  CONSTRAINT wheel_rewards_weight_check CHECK ((weight > 0)),
+  CONSTRAINT wheel_rewards_rarity_check CHECK (((rarity >= 1) AND (rarity <= 3))),
+  CONSTRAINT wheel_rewards_item_check CHECK (((kind = 'booster'::text) = (item_id IS NOT NULL))),
+  CONSTRAINT wheel_rewards_item_fkey FOREIGN KEY (item_id) REFERENCES public.boosters(id)
+);
+
+-- Время последнего вращения колеса. Строки не выгружаются.
+CREATE TABLE public.wheel_spins (
+  user_id uuid NOT NULL,
+  last_spin timestamp with time zone NOT NULL DEFAULT now(),
+  last_reward text,
+  CONSTRAINT wheel_spins_pkey PRIMARY KEY (user_id),
+  CONSTRAINT wheel_spins_user_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT wheel_spins_reward_fkey FOREIGN KEY (last_reward) REFERENCES public.wheel_rewards(id) ON DELETE SET NULL
+);
+
+-- Подарки бустеров и уведомления. Строки не выгружаются.
+CREATE TABLE public.gifts (
+  id bigint NOT NULL DEFAULT nextval('public.gifts_id_seq'::regclass),
+  sender_id uuid NOT NULL,
+  receiver_id uuid NOT NULL,
+  item_id text NOT NULL,
+  token text NOT NULL,
+  seen boolean NOT NULL DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT gifts_pkey PRIMARY KEY (id),
+  CONSTRAINT gifts_sender_fkey FOREIGN KEY (sender_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT gifts_receiver_fkey FOREIGN KEY (receiver_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT gifts_item_fkey FOREIGN KEY (item_id) REFERENCES public.boosters(id),
+  CONSTRAINT gifts_token_check CHECK ((token ~ '^[A-Za-z0-9_-]{8,64}$'::text)),
+  CONSTRAINT gifts_sender_token_uq UNIQUE (sender_id, token)
+);
+CREATE SEQUENCE public.gifts_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+ALTER SEQUENCE public.gifts_id_seq OWNED BY public.gifts.id;
+
 -- ---------------------------------------------------------------------
 -- Индексы (кроме индексов первичных ключей, они создаются автоматически)
 -- ---------------------------------------------------------------------
 CREATE UNIQUE INDEX profiles_nick_uq ON public.profiles USING btree (lower(nickname));
 CREATE INDEX profiles_total_idx ON public.profiles USING btree (total DESC, created_at);
+CREATE INDEX gifts_inbox_idx ON public.gifts USING btree (receiver_id, id DESC) WHERE (NOT seen);
 
 -- ---------------------------------------------------------------------
 -- Row Level Security
@@ -170,6 +228,9 @@ ALTER TABLE public.inventory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.player_achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wheel_rewards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wheel_spins ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "own profile" ON public.profiles FOR SELECT TO public USING ((id = auth.uid()));
 CREATE POLICY "read settings" ON public.settings FOR SELECT TO public USING (true);
@@ -190,6 +251,11 @@ REVOKE ALL ON TABLE public.achievements FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.player_achievements FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.achievements TO service_role;
 GRANT ALL ON TABLE public.player_achievements TO service_role;
+
+-- Таблицы версии 3.0 тоже закрыты от клиентов: только SERVICE_ROLE и функции.
+REVOKE ALL ON TABLE public.gifts, public.wheel_rewards, public.wheel_spins FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.gifts, public.wheel_rewards, public.wheel_spins TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.gifts_id_seq TO service_role;
 
 -- ---------------------------------------------------------------------
 -- Функции (RPC)
@@ -493,7 +559,6 @@ begin
 exception when unique_violation then raise exception 'nickname_taken';
 end $function$
 ;
-
 CREATE OR REPLACE FUNCTION public.get_me()
  RETURNS profiles
  LANGUAGE plpgsql
@@ -758,8 +823,9 @@ GRANT EXECUTE ON FUNCTION public.use_boost(text) TO postgres, authenticated, ser
 --    функций EXECUTE для anon появляется сам; если это не нужно, его надо
 --    отозвать явно, как сделано для всех функций выше, кроме leaderboard()
 --    и tournament().
--- 2. Триггеров, представлений, последовательностей и пользовательских типов
---    в схеме public нет.
+-- 2. Триггеров, представлений и пользовательских типов
+--    в схеме public нет. Из последовательностей только gifts_id_seq
+--    (для gifts.id, версия 3.0).
 -- 3. Функции open_box(), set_fx(), settle_auto(), active_now(), shop() и
 --    таблицы boxes, effects используются текущим index.html: ящики, коллекция
 --    эффектов, бустеры.
@@ -767,3 +833,15 @@ GRANT EXECUTE ON FUNCTION public.use_boost(text) TO postgres, authenticated, ser
 -- 5. Снимок обновлён 2026-12-23 после миграции достижений
 --    (версия в supabase_migrations.schema_migrations: 20261223073801).
 --    Копия схемы до миграции: supabase/backups/schema_2026-12-23_before_achievements.sql.
+-- 6. Миграция 3.0 применена 2026-12-24 (версия 20261224030759).
+--    Копия схемы до неё — schema.sql из коммита cc94964.
+--    Добавлены таблицы gifts, wheel_rewards, wheel_spins, колонки профиля
+--    auto_lvl, ac_at, bottle_lvl, boost_lvl, функции spin_wheel(),
+--    wheel_state(), find_player(text), send_gift(text, text, text),
+--    gifts_state(), ack_gift(bigint), buy_autoclicker(),
+--    upgrade_autoclicker(), buy_bottle_upgrade(), buy_boost_upgrade(),
+--    settle_autoclicker() (закрыта от клиентов). Изменены get_me(),
+--    sync_taps(), use_boost(), char_price(), reset_me(), admin_reset(),
+--    admin_wipe_extras(); бустер 'auto' переименован в «Авто-буст».
+--    Новые RPC доступны только authenticated; anon — нет. Полные
+--    определения — в supabase/2026-12-23_v3_wheel_gifts_auto.sql.
